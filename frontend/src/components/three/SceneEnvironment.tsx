@@ -13,7 +13,8 @@ interface SceneEnvironmentProps {
 const MODE_PRESETS: Record<
   LightingMode,
   {
-    bg: string;
+    skyTop: string;
+    skyHorizon: string;
     fogColor: string;
     fogNear: number;
     fogFar: number;
@@ -26,78 +27,128 @@ const MODE_PRESETS: Record<
     sunIntensity: number;
     fillColor: string;
     fillIntensity: number;
-    envIntensity: number;
   }
 > = {
   day: {
-    bg: "#c7d9e8",
-    fogColor: "#d6e2ec",
-    fogNear: 55,
-    fogFar: 170,
+    skyTop: "#5a8ec2",
+    skyHorizon: "#dce9f4",
+    fogColor: "#d6e4f0",
+    fogNear: 58,
+    fogFar: 175,
     ambientIntensity: 0.55,
     hemiSky: "#eef6ff",
     hemiGround: "#6f695e",
-    hemiIntensity: 0.75,
+    hemiIntensity: 0.78,
     sunPos: [36, 48, 28],
     sunColor: "#fff8eb",
-    sunIntensity: 2.3,
+    sunIntensity: 2.35,
     fillColor: "#a8c7e8",
     fillIntensity: 0.65,
-    envIntensity: 0.85,
   },
   sunset: {
-    bg: "#261c2c",
-    fogColor: "#5c3b46",
-    fogNear: 48,
-    fogFar: 155,
-    ambientIntensity: 0.36,
+    skyTop: "#1a1730",
+    skyHorizon: "#d97a4f",
+    fogColor: "#6e4249",
+    fogNear: 52,
+    fogFar: 165,
+    ambientIntensity: 0.38,
     hemiSky: "#ff9e6d",
     hemiGround: "#2b2029",
-    hemiIntensity: 0.65,
+    hemiIntensity: 0.68,
     sunPos: [-48, 16, -24],
     sunColor: "#ff9654",
-    sunIntensity: 2.4,
+    sunIntensity: 2.45,
     fillColor: "#8e7cc3",
     fillIntensity: 0.55,
-    envIntensity: 0.7,
   },
   night: {
-    bg: "#07090f",
-    fogColor: "#0b101b",
-    fogNear: 45,
-    fogFar: 150,
-    ambientIntensity: 0.2,
+    skyTop: "#04070e",
+    skyHorizon: "#131c2e",
+    fogColor: "#0c1220",
+    fogNear: 48,
+    fogFar: 160,
+    ambientIntensity: 0.22,
     hemiSky: "#2a3e66",
     hemiGround: "#0c0e14",
-    hemiIntensity: 0.42,
+    hemiIntensity: 0.45,
     sunPos: [-28, 36, 22],
     sunColor: "#9ab8ff",
-    sunIntensity: 0.85,
+    sunIntensity: 0.9,
     fillColor: "#e6b468",
-    fillIntensity: 0.35,
-    envIntensity: 0.48,
+    fillIntensity: 0.38,
   },
 };
+
+const SKY_VERTEX_SHADER = `
+  varying vec3 vWorldPosition;
+  void main() {
+    vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+    vWorldPosition = worldPosition.xyz;
+    gl_Position = projectionMatrix * viewMatrix * worldPosition;
+  }
+`;
+
+const SKY_FRAGMENT_SHADER = `
+  uniform vec3 uTopColor;
+  uniform vec3 uHorizonColor;
+  varying vec3 vWorldPosition;
+  void main() {
+    float h = normalize(vWorldPosition).y;
+    float t = pow(clamp(h * 1.15 + 0.05, 0.0, 1.0), 0.7);
+    gl_FragColor = vec4(mix(uHorizonColor, uTopColor, t), 1.0);
+  }
+`;
 
 export function SceneEnvironment({ mode }: SceneEnvironmentProps) {
   const preset = MODE_PRESETS[mode];
   const sunRef = useRef<THREE.DirectionalLight>(null);
-  const targetBg = useMemo(() => new THREE.Color(preset.bg), [preset.bg]);
+  const skyMatRef = useRef<THREE.ShaderMaterial>(null);
+
+  const targetTop = useMemo(() => new THREE.Color(preset.skyTop), [preset.skyTop]);
+  const targetHorizon = useMemo(
+    () => new THREE.Color(preset.skyHorizon),
+    [preset.skyHorizon]
+  );
+  const targetFog = useMemo(
+    () => new THREE.Color(preset.fogColor),
+    [preset.fogColor]
+  );
+
+  const skyUniforms = useMemo(
+    () => ({
+      uTopColor: { value: new THREE.Color(MODE_PRESETS.sunset.skyTop) },
+      uHorizonColor: { value: new THREE.Color(MODE_PRESETS.sunset.skyHorizon) },
+    }),
+    []
+  );
 
   useFrame(({ scene }, delta) => {
-    if (scene.background instanceof THREE.Color) {
-      scene.background.lerp(targetBg, Math.min(1, delta * 3));
-    } else {
-      scene.background = targetBg.clone();
+    const t = Math.min(1, delta * 3);
+    if (skyMatRef.current) {
+      skyMatRef.current.uniforms.uTopColor.value.lerp(targetTop, t);
+      skyMatRef.current.uniforms.uHorizonColor.value.lerp(targetHorizon, t);
     }
     if (scene.fog instanceof THREE.Fog) {
-      scene.fog.color.lerp(targetBg, Math.min(1, delta * 3));
+      scene.fog.color.lerp(targetFog, t);
     }
   });
 
   return (
     <>
       <fog attach="fog" args={[preset.fogColor, preset.fogNear, preset.fogFar]} />
+
+      {/* Atmospheric Procedural Gradient Sky Dome */}
+      <mesh scale={145} frustumCulled={false}>
+        <sphereGeometry args={[1, 32, 24]} />
+        <shaderMaterial
+          ref={skyMatRef}
+          vertexShader={SKY_VERTEX_SHADER}
+          fragmentShader={SKY_FRAGMENT_SHADER}
+          uniforms={skyUniforms}
+          side={THREE.BackSide}
+          depthWrite={false}
+        />
+      </mesh>
 
       <ambientLight intensity={preset.ambientIntensity} />
       <hemisphereLight
@@ -139,12 +190,12 @@ export function SceneEnvironment({ mode }: SceneEnvironmentProps) {
         />
       )}
 
-      {/* Procedural studio/sky reflection probe for crisp architectural glass reflections */}
-      <Environment resolution={256} frames={1}>
+      {/* Keyed by mode so architectural glass reflections update with Day / Sunset / Night */}
+      <Environment key={mode} resolution={256} frames={1}>
         <group rotation={[-Math.PI / 3, 0, 0]}>
           <Lightformer
             form="rect"
-            intensity={mode === "night" ? 0.6 : mode === "sunset" ? 2.2 : 2.8}
+            intensity={mode === "night" ? 0.65 : mode === "sunset" ? 2.2 : 2.8}
             color={
               mode === "night"
                 ? "#334d7a"
@@ -157,14 +208,14 @@ export function SceneEnvironment({ mode }: SceneEnvironmentProps) {
           />
           <Lightformer
             form="ring"
-            intensity={mode === "night" ? 0.8 : 1.4}
+            intensity={mode === "night" ? 0.85 : 1.4}
             color={mode === "sunset" ? "#ffc08a" : "#c8a46b"}
             scale={[20, 20, 1]}
             position={[15, 6, 12]}
           />
           <Lightformer
             form="rect"
-            intensity={0.7}
+            intensity={0.75}
             color={mode === "day" ? "#cfe2f5" : "#445b87"}
             scale={[30, 8, 1]}
             position={[-18, 4, 10]}

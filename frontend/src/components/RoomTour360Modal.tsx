@@ -131,7 +131,7 @@ export function RoomTour360Modal({
         </div>
 
         <div className="pointer-events-auto flex items-center gap-2">
-          <div className="hidden items-center rounded-full border border-white/15 bg-black/50 p-1 backdrop-blur-md sm:flex">
+          <div className="flex items-center rounded-full border border-white/15 bg-black/50 p-1 backdrop-blur-md">
             <button
               type="button"
               onClick={() => adjustZoom(8)}

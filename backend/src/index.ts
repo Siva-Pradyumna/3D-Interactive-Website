@@ -6,7 +6,7 @@ const port = Number(process.env.PORT || "4000");
 
 const allowedOrigins = (process.env.CORS_ORIGIN || "http://localhost:3000")
   .split(",")
-  .map((origin) => origin.trim())
+  .map((origin) => origin.trim().replace(/\/$/, ""))
   .filter(Boolean);
 
 const viewingBodySchema = t.Object({

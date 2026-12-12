@@ -241,21 +241,20 @@ export function ApartmentPlanModal({
                 );
               })}
 
-              {/* Door swing arcs for architectural authenticity */}
-              <path
-                d="M 330 185 A 28 28 0 0 1 358 213"
-                fill="none"
-                stroke="#c8a46b"
-                strokeWidth="1"
-                strokeOpacity="0.6"
-              />
-              <path
-                d="M 495 160 A 28 28 0 0 0 467 188"
-                fill="none"
-                stroke="#c8a46b"
-                strokeWidth="1"
-                strokeOpacity="0.6"
-              />
+              {/* Parametric doorway swing arcs derived from each unit's bedroom/bath rooms */}
+              {unit.rooms
+                .filter((r) => r.kind === "bedroom" || r.kind === "bath")
+                .slice(0, 3)
+                .map((room) => (
+                  <path
+                    key={`door-${room.id}`}
+                    d={`M ${room.x + 12} ${room.y} A 22 22 0 0 0 ${room.x + 34} ${room.y + 22}`}
+                    fill="none"
+                    stroke="#c8a46b"
+                    strokeWidth="1"
+                    strokeOpacity="0.6"
+                  />
+                ))}
 
               {/* Scale Bar & North Arrow */}
               <g transform="translate(42, 496)">

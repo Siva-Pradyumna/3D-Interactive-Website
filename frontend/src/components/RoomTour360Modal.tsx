@@ -1,10 +1,18 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { Canvas, useFrame, useLoader } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
-import { CalendarCheck, Compass, Move, Sparkles, X } from "lucide-react";
+import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
+import { Html, OrbitControls } from "@react-three/drei";
+import {
+  CalendarCheck,
+  Compass,
+  Move,
+  Sparkles,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import {
   PANORAMA_ROOMS,
   type ApartmentUnit,
@@ -28,7 +36,7 @@ function PanoramaSphere({
   const texture = useLoader(THREE.TextureLoader, imageUrl);
   const meshRef = useRef<THREE.Mesh>(null);
 
-  useMemo(() => {
+  useEffect(() => {
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.mapping = THREE.EquirectangularReflectionMapping;
     texture.needsUpdate = true;
@@ -48,6 +56,33 @@ function PanoramaSphere({
   );
 }
 
+function FovController({ fov }: { fov: number }) {
+  const { camera } = useThree();
+
+  useFrame((_, delta) => {
+    if (camera instanceof THREE.PerspectiveCamera) {
+      const next = THREE.MathUtils.lerp(camera.fov, fov, Math.min(1, delta * 8));
+      if (Math.abs(next - camera.fov) > 0.05) {
+        camera.fov = next;
+        camera.updateProjectionMatrix();
+      }
+    }
+  });
+
+  return null;
+}
+
+function PanoramaLoadingFallback() {
+  return (
+    <Html center>
+      <div className="flex items-center gap-2 rounded-full border border-[#c8a46b]/40 bg-black/80 px-4 py-2 text-xs text-[#f4efe6] backdrop-blur-md">
+        <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#c8a46b]/30 border-t-[#c8a46b]" />
+        Loading 360° room...
+      </div>
+    </Html>
+  );
+}
+
 export function RoomTour360Modal({
   isOpen,
   unit,
@@ -59,10 +94,15 @@ export function RoomTour360Modal({
   );
   const [autoRotate, setAutoRotate] = useState(true);
   const [hasInteracted, setHasInteracted] = useState(false);
+  const [fov, setFov] = useState(68);
 
   useEffect(() => {
     if (isOpen) {
       setHasInteracted(false);
+      setFov(68);
+      for (const room of PANORAMA_ROOMS) {
+        useLoader.preload(THREE.TextureLoader, room.imageUrl);
+      }
     }
   }, [isOpen]);
 
@@ -70,6 +110,10 @@ export function RoomTour360Modal({
 
   const activeRoom: PanoramaRoom =
     PANORAMA_ROOMS.find((r) => r.id === activeRoomId) ?? PANORAMA_ROOMS[0];
+
+  const adjustZoom = (deltaFov: number) => {
+    setFov((prev) => Math.min(86, Math.max(38, prev + deltaFov)));
+  };
 
   return (
     <div
@@ -93,7 +137,26 @@ export function RoomTour360Modal({
           </p>
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-2.5">
+        <div className="pointer-events-auto flex items-center gap-2">
+          <div className="hidden items-center rounded-full border border-white/15 bg-black/50 p-1 backdrop-blur-md sm:flex">
+            <button
+              type="button"
+              onClick={() => adjustZoom(8)}
+              aria-label="Zoom out"
+              className="rounded-full p-1.5 text-[#d6d0c4] transition hover:bg-white/10 hover:text-white cursor-pointer"
+            >
+              <ZoomOut className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => adjustZoom(-8)}
+              aria-label="Zoom in"
+              className="rounded-full p-1.5 text-[#d6d0c4] transition hover:bg-white/10 hover:text-white cursor-pointer"
+            >
+              <ZoomIn className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={() => setAutoRotate((prev) => !prev)}
@@ -134,13 +197,18 @@ export function RoomTour360Modal({
           setHasInteracted(true);
           setAutoRotate(false);
         }}
+        onWheel={(e) => {
+          adjustZoom(e.deltaY > 0 ? 4 : -4);
+        }}
       >
         <Canvas
           camera={{ position: [0, 0, 0.1], fov: 68, near: 0.05, far: 120 }}
           dpr={[1, 1.75]}
           className="h-full w-full cursor-grab active:cursor-grabbing touch-none"
         >
-          <Suspense fallback={null}>
+          <FovController fov={fov} />
+
+          <Suspense fallback={<PanoramaLoadingFallback />}>
             <PanoramaSphere
               key={activeRoom.id}
               imageUrl={activeRoom.imageUrl}
@@ -149,12 +217,9 @@ export function RoomTour360Modal({
           </Suspense>
 
           <OrbitControls
-            enableZoom={true}
+            enableZoom={false}
             enablePan={false}
             rotateSpeed={-0.45}
-            zoomSpeed={0.6}
-            minDistance={0.05}
-            maxDistance={0.25}
             enableDamping
             dampingFactor={0.08}
           />

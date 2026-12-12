@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import {
   ArrowLeft,
@@ -63,6 +63,7 @@ export function AureliaExperience() {
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const [hoveredUnitId, setHoveredUnitId] = useState<string | null>(null);
   const [mobileFloorDrawerOpen, setMobileFloorDrawerOpen] = useState(false);
+  const [availableOnly, setAvailableOnly] = useState(false);
 
   const [planModalUnit, setPlanModalUnit] = useState<ApartmentUnit | null>(null);
   const [tourOpen, setTourOpen] = useState(false);
@@ -73,10 +74,27 @@ export function AureliaExperience() {
     undefined
   );
 
-  const towerFloors = useMemo(
-    () => getAllFloorsForTower(selectedTower),
-    [selectedTower]
-  );
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (tourOpen) {
+        setTourOpen(false);
+      } else if (planModalUnit) {
+        setPlanModalUnit(null);
+      } else if (contactOpen) {
+        setContactOpen(false);
+      } else if (aboutOpen) {
+        setAboutOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [tourOpen, planModalUnit, contactOpen, aboutOpen]);
+
+  const towerFloors = useMemo(() => {
+    const all = getAllFloorsForTower(selectedTower);
+    return availableOnly ? all.filter((fl) => fl.availableCount > 0) : all;
+  }, [selectedTower, availableOnly]);
 
   const activeFloor = useMemo(() => {
     if (selectedLevel === null) return null;
@@ -272,15 +290,28 @@ export function AureliaExperience() {
                 <span className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[#c8a46b]">
                   Floor Explorer
                 </span>
-                <button
-                  type="button"
-                  onClick={handleResetHeroCamera}
-                  title="Reset 3D Orbit"
-                  className="flex items-center gap-1 text-[11px] text-[#9da3ae] transition hover:text-[#f4efe6] cursor-pointer"
-                >
-                  <RotateCcw className="h-3 w-3" />
-                  Reset
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAvailableOnly((v) => !v)}
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-medium transition cursor-pointer ${
+                      availableOnly
+                        ? "border-[#c8a46b] bg-[#c8a46b]/20 text-[#e6c994]"
+                        : "border-white/15 text-[#9da3ae] hover:text-[#f4efe6]"
+                    }`}
+                  >
+                    Available
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleResetHeroCamera}
+                    title="Reset 3D Orbit"
+                    className="flex items-center gap-1 text-[11px] text-[#9da3ae] transition hover:text-[#f4efe6] cursor-pointer"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    Reset
+                  </button>
+                </div>
               </div>
 
               {/* Tower Switch */}

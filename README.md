@@ -2,6 +2,9 @@
 
 An interactive pre-construction 3D web experience for **Aurelia Residences** (*"Sculpted Glass, Suspended Serenity — Harborfront Sky Residences"*), allowing prospective buyers to explore the twin architectural towers in 3D, inspect floor-by-floor availability, step into a 3D cutaway floor view, open detailed architectural apartment plans, take a 360° virtual room tour, and book a private viewing backed by real SMTP email delivery.
 
+- **Live Website:** https://3-d-interactive-website-dun.vercel.app
+- **Live Backend API:** https://aurelia-residences-api-nsp.fly.dev (`/health`, `POST /api/contact`)
+
 ---
 
 ## Architecture & Tech Stack
@@ -10,9 +13,9 @@ An interactive pre-construction 3D web experience for **Aurelia Residences** (*"
 ├── frontend/                  # Next.js 15 (App Router, TypeScript, Tailwind CSS v4)
 │   ├── public/panoramas/      # 360° equirectangular room panoramas
 │   └── src/
-│       ├── app/               # Layout, typography, global styles, home page
+│       ├── app/               # Layout, typography, icon, global styles, home page
 │       ├── components/
-│       │   ├── three/         # Three.js / React Three Fiber 3D scene & camera rig
+│       │   ├── three/         # Three.js / React Three Fiber 3D scene, camera rig & CanvasTexture sprites
 │       │   ├── AureliaExperience.tsx
 │       │   ├── ApartmentPlanModal.tsx
 │       │   ├── RoomTour360Modal.tsx
@@ -21,7 +24,8 @@ An interactive pre-construction 3D web experience for **Aurelia Residences** (*"
 │       │   └── LoadingOverlay.tsx
 │       └── data/residences.ts # Towers, floors, residence specs, room plan layouts
 └── backend/                   # Bun + Elysia REST API
-    ├── Dockerfile             # Container image for Render / Railway / Fly.io
+    ├── Dockerfile             # Container image (oven/bun:1-alpine)
+    ├── fly.toml               # Fly.io service config (outbound SMTP 465/587 enabled)
     └── src/
         ├── index.ts           # Elysia app, CORS, TypeBox validation, routes
         └── email.ts           # Nodemailer SMTP dispatch + confirmation email
@@ -127,12 +131,12 @@ Open `http://localhost:3000`.
 ### 1. Deploy the Backend (Render, Railway, or Fly.io)
 A production `backend/Dockerfile` (`oven/bun:1.2-alpine`) is included.
 - **Render / Railway:** Create a new Web Service pointing to `backend/` (Docker runtime or `bun install && bun run start`), set all `backend/.env` variables in the platform dashboard, and note your public backend URL (e.g., `https://aurelia-api.onrender.com`).
-- **Fly.io:** Run `fly launch` inside `backend/`, set secrets via `fly secrets set SMTP_USER=... SMTP_PASS=... CONTACT_RECIPIENT_EMAIL=... CORS_ORIGIN=https://your-vercel-domain.vercel.app`.
+- **Fly.io (Recommended for SMTP):** Run `fly deploy --remote-only` inside `backend/` (uses [backend/fly.toml](backend/fly.toml)) and import SMTP secrets via `fly secrets import`. Fly.io leaves outbound SMTP ports `465` and `587` open, whereas Render's free tier blocks outbound SMTP ports `25`, `465`, and `587`.
 
 ### 2. Deploy the Frontend (Vercel)
 1. Import the repository in Vercel and set **Root Directory** to `frontend`.
-2. Add environment variable `NEXT_PUBLIC_API_URL` = your live backend URL (`https://aurelia-api.onrender.com`).
-3. Deploy, then update `CORS_ORIGIN` on your backend to include your final Vercel production URL.
+2. Add environment variable `NEXT_PUBLIC_API_URL` (Type: **Config**) = your live backend URL (`https://aurelia-residences-api-nsp.fly.dev`).
+3. Deploy, then ensure `CORS_ORIGIN` on your backend includes your final Vercel production URL.
 
 ---
 

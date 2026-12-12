@@ -154,6 +154,28 @@ function UnitCutawayVolume({
         />
       </mesh>
 
+      {/* Secondary Wrap-Around Side Terrace for Corner & Penthouse Units */}
+      {unit.plateRect.balconySide === "wrap" && (
+        <>
+          <mesh
+            position={[x < 0 ? -w / 2 - 0.5 : w / 2 + 0.5, 0.12, 0]}
+            receiveShadow
+          >
+            <boxGeometry args={[0.92, 0.16, d * 0.66]} />
+            <meshStandardMaterial color="#a89e8e" roughness={0.6} />
+          </mesh>
+          <mesh position={[x < 0 ? -w / 2 - 0.94 : w / 2 + 0.94, 0.52, 0]}>
+            <boxGeometry args={[0.05, 0.62, d * 0.66]} />
+            <meshPhysicalMaterial
+              color={active ? "#f2d399" : "#9dc0d6"}
+              transparent
+              opacity={0.48}
+              roughness={0.08}
+            />
+          </mesh>
+        </>
+      )}
+
       {/* Highlight Frame Ring */}
       {active && (
         <mesh position={[0, 0.04, 0]}>

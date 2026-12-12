@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+:root {
+  --bg-obsidian: #0b0d11;
+  --bg-surface: #13161c;
+  --text-ivory: #f4efe6;
+  --text-muted: #9da3ae;
+  --accent-gold: #c8a46b;
+  --accent-gold-soft: #e6c994;
+}
+
+html,
+body {
+  background-color: var(--bg-obsidian);
+  color: var(--text-ivory);
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-serif-display {
+  font-family: var(--font-display), Georgia, serif;
+}
+
+.font-sans-ui {
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+}
+
+/* Custom sleek dark scrollbar for floor lists & modals */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(200, 164, 107, 0.35);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(200, 164, 107, 0.65);
+}

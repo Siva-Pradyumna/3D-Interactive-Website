@@ -83,7 +83,10 @@ const app = new Elysia()
   }))
   .post("/api/contact", handleViewingRequest, { body: viewingBodySchema })
   .post("/api/viewings", handleViewingRequest, { body: viewingBodySchema })
-  .listen(port);
+  .listen({
+    port,
+    hostname: "0.0.0.0",
+  });
 
 console.log(
   `Aurelia Residences Elysia API running at http://localhost:${app.server?.port ?? port}`

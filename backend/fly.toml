@@ -1,0 +1,30 @@
+app = "aurelia-residences-api-nsp"
+primary_region = "sin"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "4000"
+  BRAND_NAME = "Aurelia Residences"
+  SEND_CONFIRMATION_EMAIL = "true"
+  CORS_ORIGIN = "http://localhost:3000,https://3-d-interactive-website-dun.vercel.app"
+
+[http_service]
+  internal_port = 4000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ["app"]
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"
+    method = "GET"
+    path = "/health"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

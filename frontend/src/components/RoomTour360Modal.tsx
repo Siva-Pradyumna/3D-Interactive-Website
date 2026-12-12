@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
-import { Html, OrbitControls } from "@react-three/drei";
+import { OrbitControls } from "@react-three/drei";
 import {
   CalendarCheck,
   Compass,
@@ -29,9 +29,11 @@ interface RoomTour360ModalProps {
 function PanoramaSphere({
   imageUrl,
   autoRotate,
+  onReady,
 }: {
   imageUrl: string;
   autoRotate: boolean;
+  onReady: () => void;
 }) {
   const texture = useLoader(THREE.TextureLoader, imageUrl);
   const meshRef = useRef<THREE.Mesh>(null);
@@ -40,7 +42,8 @@ function PanoramaSphere({
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.mapping = THREE.EquirectangularReflectionMapping;
     texture.needsUpdate = true;
-  }, [texture]);
+    onReady();
+  }, [texture, onReady]);
 
   useFrame((_, delta) => {
     if (autoRotate && meshRef.current) {
@@ -72,17 +75,6 @@ function FovController({ fov }: { fov: number }) {
   return null;
 }
 
-function PanoramaLoadingFallback() {
-  return (
-    <Html center>
-      <div className="flex items-center gap-2 rounded-full border border-[#c8a46b]/40 bg-black/80 px-4 py-2 text-xs text-[#f4efe6] backdrop-blur-md">
-        <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#c8a46b]/30 border-t-[#c8a46b]" />
-        Loading 360° room...
-      </div>
-    </Html>
-  );
-}
-
 export function RoomTour360Modal({
   isOpen,
   unit,
@@ -94,6 +86,7 @@ export function RoomTour360Modal({
   );
   const [autoRotate, setAutoRotate] = useState(true);
   const [hasInteracted, setHasInteracted] = useState(false);
+  const [loadingRoom, setLoadingRoom] = useState(true);
   const [fov, setFov] = useState(68);
 
   useEffect(() => {
@@ -208,11 +201,12 @@ export function RoomTour360Modal({
         >
           <FovController fov={fov} />
 
-          <Suspense fallback={<PanoramaLoadingFallback />}>
+          <Suspense fallback={null}>
             <PanoramaSphere
               key={activeRoom.id}
               imageUrl={activeRoom.imageUrl}
               autoRotate={autoRotate}
+              onReady={() => setLoadingRoom(false)}
             />
           </Suspense>
 
@@ -225,8 +219,17 @@ export function RoomTour360Modal({
           />
         </Canvas>
 
+        {loadingRoom && (
+          <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#c8a46b]/40 bg-black/80 px-4 py-2 text-xs text-[#f4efe6] backdrop-blur-md">
+            <span className="flex items-center gap-2">
+              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#c8a46b]/30 border-t-[#c8a46b]" />
+              Loading 360° room...
+            </span>
+          </div>
+        )}
+
         {/* Subtle drag instruction pill */}
-        {!hasInteracted && (
+        {!loadingRoom && !hasInteracted && (
           <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/20 bg-black/65 px-5 py-2.5 text-xs tracking-wider text-[#f4efe6] backdrop-blur-md">
             <span className="flex items-center gap-2">
               <Move className="h-4 w-4 text-[#c8a46b]" />
@@ -265,7 +268,12 @@ export function RoomTour360Modal({
                 type="button"
                 role="tab"
                 aria-selected={selected}
-                onClick={() => setActiveRoomId(room.id)}
+                onClick={() => {
+                  if (room.id !== activeRoomId) {
+                    setLoadingRoom(true);
+                    setActiveRoomId(room.id);
+                  }
+                }}
                 className={`whitespace-nowrap rounded-full px-4 py-2 text-xs font-medium tracking-wide transition cursor-pointer ${
                   selected
                     ? "bg-[#c8a46b] text-[#0b0d11] shadow"
